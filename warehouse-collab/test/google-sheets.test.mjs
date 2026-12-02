@@ -227,12 +227,20 @@ test('new UI stores scans locally until manual refresh, survives reload, and mer
  restored.scan('00000002');restored.failNextHistory();await restored.get('manualSync').onclick();assert.equal(restored.saved().cloud.outbox.length,0);assert.equal(restored.saved().cloud.base[0].actual,6,'acknowledged base survives history download failure');
  restored.get('exceptionBtn').onclick();assert.equal(restored.saved().cloud.outbox.at(-1).value,1);restored.get('exceptionBtn').onclick();assert.equal(restored.saved().cloud.outbox.at(-1).value,0);assert.equal(restored.saved().orders[0].exception,true,'removing manual flag cannot hide shortage');
  restored.answerPrompt('6');restored.get('editEstimateBtn').onclick();await restored.get('manualSync').onclick();assert.equal(restored.saved().orders[0].exception,false);assert.match(restored.get('exceptionList').innerHTML,/暂无异常订单/);
+ b.answerPrompt('6');b.get('editEstimateBtn').onclick();await b.get('manualSync').onclick();
+ assert.equal(b.saved().cloud.outbox.length,0,'identical stale estimate resolves automatically');
+ b.answerPrompt('8');b.get('editEstimateBtn').onclick();b.scan('00000002');
+ restored.answerPrompt('7');restored.get('editEstimateBtn').onclick();await restored.get('manualSync').onclick();
+ await b.get('manualSync').onclick();assert.ok(b.saved().cloud.conflict);assert.match(b.get('conflictText').textContent,/本机预估：8 箱/);assert.match(b.get('conflictText').textContent,/云端预估：7 箱/);
+ await b.get('useCloudEstimate').onclick();assert.equal(b.saved().cloud.outbox.length,0);assert.equal(b.saved().orders[0].estimate,7);assert.equal(b.saved().orders[0].actual,7,'scan behind estimate conflict is uploaded exactly once');assert.ok(b.saved().logs.some(l=>l.detail.includes('预估冲突备注')));
+ restored.answerPrompt('6');restored.get('editEstimateBtn').onclick();await restored.get('manualSync').onclick();
+ if(restored.saved().cloud.conflict)await restored.get('keepLocalEstimate').onclick();
  restored.scan('00000002');const tokenBefore=restored.saved().cloud.token,pendingId=restored.saved().cloud.outbox[0].id;
  const drift=restored.saved();drift.orders[0].actual=999;restored.store.set('box_verify_manual_v2',JSON.stringify(drift));
  const cacheDevice=browser(restored.store);await cacheDevice.get('refreshTaskState').onclick();
- assert.equal(cacheDevice.saved().cloud.token,tokenBefore);assert.equal(cacheDevice.saved().cloud.role,'admin');assert.equal(cacheDevice.saved().cloud.outbox[0].id,pendingId);assert.equal(cacheDevice.saved().orders[0].actual,7,'cache refresh rebuilds latest cloud base plus unsent delta');
+ assert.equal(cacheDevice.saved().cloud.token,tokenBefore);assert.equal(cacheDevice.saved().cloud.role,'admin');assert.equal(cacheDevice.saved().cloud.outbox[0].id,pendingId);assert.equal(cacheDevice.saved().orders[0].actual,8,'cache refresh rebuilds latest cloud base plus unsent delta');
  const staleTab=browser(cacheDevice.store);
- await cacheDevice.get('endTaskBtn').onclick();assert.equal(cacheDevice.saved().taskEnded,true);assert.equal(cacheDevice.saved().cloud.outbox.length,0);assert.equal(cacheDevice.saved().orders[0].actual,7,'ending automatically confirms pending scan first');
+ await cacheDevice.get('endTaskBtn').onclick();assert.equal(cacheDevice.saved().taskEnded,true);assert.equal(cacheDevice.saved().cloud.outbox.length,0);assert.equal(cacheDevice.saved().orders[0].actual,8,'ending automatically confirms pending scan first');
  await staleTab.get('endTaskBtn').onclick();assert.equal(staleTab.saved().taskEnded,true);assert.equal(staleTab.saved().cloud.outbox.length,0,'stale tab confirms acknowledged scan and already ended task');
 
 });
